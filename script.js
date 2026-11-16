@@ -35,11 +35,14 @@ function updateOpening(){
   const vw = window.innerWidth;
   const vh = window.innerHeight;
   const startW = Math.min(vw * .66, 700);
-  const endW = Math.min(vw * .23, 132);
+  // The supplied wordmark is 2.86:1, so width is what drives legibility here:
+  // 176px restores roughly the optical height of the old 2:1 logo (~62px vs the 90px nav).
+  const endW = Math.min(vw * .30, 176);
   const width = startW + (endW - startW) * e;
   const startX = vw / 2;
   const startY = vh / 2;
-  const endX = vw <= 650 ? 48 : 76;
+  // Centre derived from the width, so the docked left edge always sits 10px in.
+  const endX = endW / 2 + 10;
   const endY = vw <= 650 ? 34 : 40;
   const x = startX + (endX - startX) * e;
   const y = startY + (endY - startY) * e;
@@ -54,6 +57,8 @@ function updateOpening(){
   siteNav.style.setProperty('--nav-progress', navProgress.toFixed(3));
   siteNav.classList.toggle('is-visible', navProgress > .01);
   opening.classList.toggle('is-done', p > .78);
+  // Touch devices have no wheel handler, so the scroll position alone unlocks the site.
+  if (p > .78) siteUnlocked = true;
 
   ticking = false;
 }
@@ -268,39 +273,105 @@ if (problemVideo) {
   });
 }
 
-// Problem queries are saved locally for the current device and prepared for delivery to info@velocityforze.com.
+// --- Problem form delivery -------------------------------------------------
+// Free, no-account delivery through FormSubmit, which forwards each submission to
+// the inbox below. Swap PROBLEM_FORM_ENDPOINT for a Formspree endpoint
+// (https://formspree.io/f/xxxxxxxx) if you prefer that service: both take the same
+// JSON POST, so nothing else needs to change.
+const PROBLEM_FORM_ENDPOINT = 'https://formsubmit.co/ajax/info@velocityforze.com';
+
 const problemForm = document.getElementById('problemForm');
 const problemInput = document.getElementById('problemInput');
 const problemResponse = document.getElementById('problemResponse');
-problemForm.addEventListener('submit', event => {
+const problemHoney = document.getElementById('problemHoney');
+
+function showProblemResponse(message, isError){
+  problemResponse.textContent = message;
+  problemResponse.classList.toggle('is-error', Boolean(isError));
+  problemResponse.classList.remove('show');
+  void problemResponse.offsetWidth;
+  problemResponse.classList.add('show');
+}
+
+function resetProblemInput(){
+  problemInput.value = '';
+  problemPromptText?.classList.remove('is-hidden');
+}
+
+problemForm.addEventListener('submit', async event => {
   event.preventDefault();
   const value = problemInput.value.trim();
-  if(!value) return;
+  if (!value) return;
 
-  // Save the query immediately in this browser before showing the confirmation.
-  // This is local storage only; a shared team inbox/database requires a backend connection.
+  // Honeypot: only an automated client fills the hidden field. Thank it and drop the
+  // message without touching the network, so the trap never looks broken to a bot.
+  if (problemHoney && problemHoney.value) {
+    problemHoney.value = '';
+    showProblemResponse('Thanks. We\u2019ve received your problem and our team will get back to you.');
+    resetProblemInput();
+    return;
+  }
+
+  // Keep a copy on this device first, so a failed send never loses the message.
   const key = 'velocityForzeProblemQueries';
   let savedQueries = [];
   try { savedQueries = JSON.parse(localStorage.getItem(key) || '[]'); } catch (_) {}
   savedQueries.push({ query: value, savedAt: new Date().toISOString() });
   try { localStorage.setItem(key, JSON.stringify(savedQueries)); } catch (_) {}
 
-  problemResponse.textContent = 'Thanks. We’ve received your problem. Our team will review it and get back to you.';
-  problemResponse.classList.remove('show');
-  void problemResponse.offsetWidth;
-  problemResponse.classList.add('show');
-  problemInput.value='';
-  problemPromptText?.classList.remove('is-hidden');
+  const submitButton = problemForm.querySelector('button');
+  if (submitButton) submitButton.disabled = true;
+  problemForm.classList.add('is-sending');
+
+  try {
+    const response = await fetch(PROBLEM_FORM_ENDPOINT, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+      body: JSON.stringify({
+        problem: value,
+        _honey: problemHoney ? problemHoney.value : '',
+        page: location.href,
+        submittedAt: new Date().toISOString(),
+        _subject: 'New problem submitted from velocityforze.com',
+        _template: 'table',
+        _captcha: 'false'
+      })
+    });
+    if (!response.ok) throw new Error('Form service responded ' + response.status);
+    // FormSubmit answers 200 even when it refuses a submission (form not activated,
+    // spam filter, invalid payload), so the body decides whether it really went out.
+    let result = null;
+    try { result = await response.json(); } catch (_) {}
+    if (result && result.success === 'false') {
+      throw new Error(result.message || 'Form service refused the submission');
+    }
+    showProblemResponse('Thanks. We’ve received your problem and our team will get back to you.');
+    resetProblemInput();
+  } catch (error) {
+    console.error('Problem submission failed:', error);
+    showProblemResponse('We could not send that just now. It is saved on this device — please email info@velocityforze.com so we do not miss it.', true);
+  } finally {
+    problemForm.classList.remove('is-sending');
+    if (submitButton) submitButton.disabled = false;
+  }
 });
 
 // Problem-section typography loop: animate the prompt inside the input dialog.
 const problemPromptText = document.getElementById('problemPromptText');
 const problemInputEl = document.getElementById('problemInput');
 if (problemPromptText && problemInputEl) {
+  // Typed characters go into their own text node, before the caret, so the caret keeps
+  // its 1px box and the blink animation only affects the caret itself.
+  const caret = problemPromptText.querySelector('.typing-caret');
+  const promptTextNode = document.createTextNode('');
+  if (caret) problemPromptText.insertBefore(promptTextNode, caret);
+  else problemPromptText.appendChild(promptTextNode);
+  const setPrompt = text => { promptTextNode.nodeValue = text; };
+
   const prompts = ['How can we help?'];
   let promptIndex = 0;
-  let promptChar = prompts[0].length;
-  let deleting = true;
+  let promptChar = 0;
+  let deleting = false;
 
   const typePrompt = () => {
     if (document.activeElement === problemInputEl || problemInputEl.value) {
@@ -311,7 +382,7 @@ if (problemPromptText && problemInputEl) {
     if (deleting) {
       if (promptChar > 0) {
         promptChar -= 1;
-        problemPromptText.firstChild.textContent = current.slice(0, promptChar);
+        setPrompt(current.slice(0, promptChar));
         setTimeout(typePrompt, 55);
       } else {
         deleting = false;
@@ -323,7 +394,7 @@ if (problemPromptText && problemInputEl) {
       const next = prompts[promptIndex];
       if (promptChar < next.length) {
         promptChar += 1;
-        problemPromptText.firstChild.textContent = next.slice(0, promptChar);
+        setPrompt(next.slice(0, promptChar));
         setTimeout(typePrompt, 72);
       } else {
         deleting = true;

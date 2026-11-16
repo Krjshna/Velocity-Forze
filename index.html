@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="description" content="Velocity Forze — AI-led technology for the HoReCa industry." />
   <title>Velocity Forze</title>
+  <link rel="icon" href="assets/favicon.png" type="image/png" sizes="218x218" />
+  <link rel="apple-touch-icon" href="assets/favicon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -13,12 +15,12 @@
 <body>
   <div class="opening" id="opening" aria-hidden="false">
     <div class="opening-noise"></div>
-    <div class="opening-mark" aria-hidden="true"></div>
+
   </div>
 
   <div class="logo-dock" id="logoDock">
     <button class="brand-button" id="brandButton" aria-label="Return to opening screen">
-      <img src="assets/velocity-forze-logo-blue.png" alt="Velocity Forze" />
+      <img src="assets/velocity-forze-logo.svg" alt="Velocity Forze" />
     </button>
   </div>
 
@@ -85,7 +87,11 @@
       <div class="problem-center reveal">
         <h2>What Is Today’s Problem?</h2>
         <p class="problem-byline">Tell us what is making your operation harder — menus, POS, digital signage, check-in, customer experience, or something else...</p>
-        <form id="problemForm" class="problem-form">
+        <form id="problemForm" class="problem-form" action="https://formsubmit.co/info@velocityforze.com" method="POST">
+          <div class="honeypot-field" aria-hidden="true">
+            <label for="problemHoney">Leave this field empty</label>
+            <input id="problemHoney" name="_honey" type="text" tabindex="-1" autocomplete="off" />
+          </div>
           <label class="sr-only" for="problemInput">How can we help?</label>
           <span class="typing-placeholder" id="problemPromptText" aria-hidden="true"><span class="typing-caret"></span></span>
           <input id="problemInput" name="problem" type="text" autocomplete="off" required />
@@ -97,22 +103,22 @@
 
     <section class="section contact" id="contact">
       <div class="contact-grid reveal">
-        <div class="map-card" aria-label="Fattora Foods location on Google Maps">
+        <div class="map-card" aria-label="Velocity Forze location on Google Maps">
           <iframe
-            title="Fattora Foods on Google Maps"
-            src="https://www.google.com/maps?q=Fattora%20Foods%2C%209W8H%2BR5P%2C%20L-90-2-E%2C%20Verna%20Industrial%20Estate%2C%20Verna%2C%20Nagve%2C%20Goa%20403722&output=embed"
+            title="Velocity Forze on Google Maps"
+            src="https://www.google.com/maps?cid=14891232222868224005&output=embed"
             loading="lazy"
             referrerpolicy="no-referrer-when-downgrade"
             allowfullscreen>
           </iframe>
-          <a class="map-overlay-link" href="https://maps.app.goo.gl/F9hnChiTCSxihVnQ9" target="_blank" rel="noopener noreferrer">Open Fatorda Foods in Google Maps ↗</a>
+          <a class="map-overlay-link" href="https://maps.app.goo.gl/rQDvHmcuN2oHbBEx5?g_st=ac" target="_blank" rel="noopener noreferrer">Open Velocity Forze in Google Maps ↗</a>
         </div>
         <div class="contact-info">
           <p class="contact-kicker">WORKS</p>
           <div class="contact-rule"></div>
           <div class="contact-details">
             <div>
-              <p><strong>Fatorda Foods</strong><br><strong>Plot No. 89L, Phase 2 E</strong><br><strong>Verna Industrial Estate</strong><br><strong>Verna, Goa 403 722</strong></p>
+              <p><strong>Velocity Forze</strong><br><strong>Plot No. 89L, Phase 2 E</strong><br><strong>Verna Industrial Estate</strong><br><strong>Verna, Goa 403 722</strong></p>
             </div>
             <div class="contact-rule"></div>
             <div>

@@ -19,21 +19,19 @@ Then open <http://localhost:8000/>.
 | File | Purpose |
 | --- | --- |
 | `index.html` | All page markup: opening screen, About, Team, Problem, Contact |
-| `style.css` | Single stylesheet — tokens, layout, and the three breakpoints (1000px, 900px, 650px) |
-| `script.js` | Logo "door" transition, wheel section snapping, nav state, reveal animations, Problem form |
-| `assets/` | SVG logo, favicon, four team portraits, Problem-section video + poster |
+| `style.css` | Theme, responsive layout, and interaction styles |
+| `script.js` | Logo transition, section scrolling, navigation, video playback, and Problem form |
+| `assets/` | SVG logo, favicon, team portraits, Problem-section video + poster |
 | `CNAME` | `velocityforze.com` — used by GitHub Pages as the custom domain |
 
 ## How the page works
 
-- **Opening screen.** `.logo-dock` is fixed at the centre of the viewport. Scrolling
-  past 108px (or clicking the logo) moves it into the top-left corner and fades the
-  white `.opening` overlay out; the nav fades in just after the logo starts moving.
-- **Section snapping.** Wheel input is captured on desktop and moves the page one
-  section per gesture (Home, About, Us, Problem, Contact) with a 420ms gesture lock.
-  Touch devices scroll normally — there is no snapping on mobile by design.
-- **Reveals.** `.reveal` elements fade and slide in via `IntersectionObserver`; the
-  same observer marks the active nav link.
+- **Opening screen.** A small scroll gesture or a click on the centered logo moves
+  the logo into the header and opens About.
+- **Section snapping.** Wheel gestures and vertical swipes advance one section at
+  a time. Sections taller than the viewport can still be scrolled.
+- **Reveals.** `.reveal` elements fade and slide in via `IntersectionObserver`.
+  The navigation highlights the current section as the page scrolls.
 - **Problem form.** Each submission is POSTed as JSON to FormSubmit
   (`PROBLEM_FORM_ENDPOINT` at the top of the form section in `script.js`), which
   forwards it by email to `info@velocityforze.com` — no backend or server needed.
@@ -44,9 +42,10 @@ Then open <http://localhost:8000/>.
 ## Notes
 
 - The Google Maps embed and the Google Fonts stylesheet need an internet connection.
-- The Problem-section video is `assets/video/problem-ho-reca.mp4` (~6.3MB) and is
-  muted, looping and autoplaying.
-- `prefers-reduced-motion` is respected: transitions and the node pulse are disabled.
+- The Problem-section video is `assets/video/problem-ho-reca.mp4` (~6.3MB). It plays
+  muted and loops while in view. The playback button can pause or resume it.
+- The form prompt types itself when Problem opens. Reduced-motion mode types it
+  once per visit and uses a shorter transition between sections.
 - **Activating form delivery:** FormSubmit sends a one-time confirmation email to
   `info@velocityforze.com` on the first submission. Click the link in it once and
   every later submission is delivered to that inbox.

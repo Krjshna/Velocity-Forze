@@ -13,15 +13,12 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <div class="opening" id="opening" aria-hidden="false">
-    <div class="opening-noise"></div>
-
-  </div>
+  <div class="opening" id="opening" aria-hidden="true"></div>
 
   <div class="logo-dock" id="logoDock">
-    <button class="brand-button" id="brandButton" aria-label="Return to opening screen">
+    <a class="brand-button" id="brandButton" href="#about" aria-label="Enter the Velocity Forze site">
       <img src="assets/velocity-forze-logo.svg" alt="Velocity Forze" />
-    </button>
+    </a>
   </div>
 
   <header class="site-nav" id="siteNav">
@@ -36,11 +33,9 @@
 
   <main>
     <!-- Home is intentionally empty beside the logo. -->
-    <section class="home" id="home" aria-label="Home"></section>
+    <section class="home" id="home" aria-label="Home" tabindex="-1"></section>
 
-    <section class="section about" id="about">
-      <div class="ambient ambient-a"></div>
-      <div class="ambient ambient-b"></div>
+    <section class="section about" id="about" tabindex="-1">
       <div class="network" aria-hidden="true">
         <span class="node n1"></span><span class="node n2"></span><span class="node n3"></span>
         <span class="node n4"></span><span class="node n5"></span><span class="node n6"></span>
@@ -53,7 +48,7 @@
       </div>
     </section>
 
-    <section class="section us" id="us">
+    <section class="section us" id="us" tabindex="-1">
       <div class="content content-center reveal">
         <h2>Team</h2>
         <p class="sublead section-intro">Building deliberately, with a little chaos and a lot of curiosity & intent</p>
@@ -61,29 +56,22 @@
 
       <div class="team-grid">
         <article class="person-card reveal">
-          <div class="portrait"><img src="assets/team/krishnamurthy-jadhav.jpg" alt="Krishnamurthy Jadhav"></div>
+          <div class="portrait"><img src="assets/team/krishnamurthy-jadhav.jpg" alt="Krishnamurthy Jadhav" width="1012" height="1266" loading="lazy" decoding="async"></div>
           <div class="person-meta"><span>Co-Founder</span><h3>Krishna "Buddha" Jadhav</h3><p>Parents said engineering. Somehow that became a startup.</p><a href="mailto:krishna@velocityforze.com">krishna@velocityforze.com</a></div>
         </article>
         <article class="person-card reveal">
-          <div class="portrait"><img src="assets/team/samuel-alves.jpg" alt="Samuel Alves"></div>
+          <div class="portrait"><img src="assets/team/samuel-alves.jpg" alt="Samuel Alves" width="1033" height="1291" loading="lazy" decoding="async"></div>
           <div class="person-meta"><span>Co-Founder</span><h3>Samuel "Jailbird" Alves</h3><p>Big ideas. Bigger curiosity. Occasionally too many browser tabs.</p><a href="mailto:samuel@velocityforze.com">samuel@velocityforze.com</a></div>
-        </article>
-        <article class="person-card reveal">
-          <div class="portrait"><img src="assets/team/nilesh-patil.jpg" alt="Nilesh Patil"></div>
-          <div class="person-meta"><span>Co-Founder</span><h3>Nilesh "Hero" Patil</h3><p>Two co-founders weren’t enough. Someone had to bring extra chaos.</p><a href="mailto:nilesh@velocityforze.com">nilesh@velocityforze.com</a></div>
-        </article>
-        <article class="person-card mentor reveal">
-          <div class="portrait"><img src="assets/team/rajas-joes.jpg" alt="Rajesh Jog"></div>
-          <div class="person-meta"><span>Mentor & Advisor</span><h3>Rajesh "RJ" Jog</h3><p>VC Veteran before pitch decks, hoodies, and “disruption” became a lifestyle.</p><a href="mailto:info@velocityforze.com">info@velocityforze.com</a></div>
         </article>
       </div>
     </section>
 
-    <section class="section problem" id="problem">
+    <section class="section problem" id="problem" tabindex="-1">
       <video class="problem-video" id="problemVideo" autoplay muted loop playsinline preload="metadata" poster="assets/video/problem-poster.jpg" aria-hidden="true">
         <source src="assets/video/problem-ho-reca.mp4" type="video/mp4">
       </video>
       <div class="problem-vignette"></div>
+      <button class="video-control" id="problemVideoControl" type="button" aria-label="Play background video" hidden></button>
       <div class="problem-center reveal">
         <h2>What Is Today’s Problem?</h2>
         <p class="problem-byline">Tell us what is making your operation harder — menus, POS, digital signage, check-in, customer experience, or something else...</p>
@@ -93,17 +81,17 @@
             <input id="problemHoney" name="_honey" type="text" tabindex="-1" autocomplete="off" />
           </div>
           <label class="sr-only" for="problemInput">How can we help?</label>
-          <span class="typing-placeholder" id="problemPromptText" aria-hidden="true"><span class="typing-caret"></span></span>
-          <input id="problemInput" name="problem" type="text" autocomplete="off" required />
+          <input id="problemInput" name="problem" type="text" placeholder="How can we help?" autocomplete="off" required />
+          <span class="typing-placeholder" aria-hidden="true"><span id="problemPromptText">How can we help?</span><span class="typing-caret"></span></span>
           <button type="submit" aria-label="Send problem">↗</button>
         </form>
         <div class="problem-response" id="problemResponse" aria-live="polite"></div>
       </div>
     </section>
 
-    <section class="section contact" id="contact">
-      <div class="contact-grid reveal">
-        <div class="map-card" aria-label="Velocity Forze location on Google Maps">
+    <section class="section contact" id="contact" tabindex="-1">
+      <div class="contact-grid">
+        <div class="map-card reveal" aria-label="Velocity Forze location on Google Maps">
           <iframe
             title="Velocity Forze on Google Maps"
             src="https://www.google.com/maps?cid=14891232222868224005&output=embed"
@@ -113,7 +101,7 @@
           </iframe>
           <a class="map-overlay-link" href="https://maps.app.goo.gl/rQDvHmcuN2oHbBEx5?g_st=ac" target="_blank" rel="noopener noreferrer">Open Velocity Forze in Google Maps ↗</a>
         </div>
-        <div class="contact-info">
+        <div class="contact-info reveal">
           <p class="contact-kicker">WORKS</p>
           <div class="contact-rule"></div>
           <div class="contact-details">

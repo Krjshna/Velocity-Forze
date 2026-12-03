@@ -3,274 +3,253 @@ const opening = document.getElementById('opening');
 const siteNav = document.getElementById('siteNav');
 const brandButton = document.getElementById('brandButton');
 const home = document.getElementById('home');
-const navLinks = [...document.querySelectorAll('.site-nav a')];
-const sections = navLinks.map(a => document.querySelector(a.getAttribute('href'))).filter(Boolean);
+const about = document.getElementById('about');
+const navLinks = [...siteNav.querySelectorAll('a')];
+const sections = navLinks.map(link => document.querySelector(link.hash));
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const compactHeader = matchMedia('(max-width: 620px)');
 
-let ticking = false;
-let doorAnimating = false;
-let doorAnimationFrame = 0;
-let siteUnlocked = false;
-const TRANSITION_DISTANCE = 108;
-const DOOR_DURATION = 1120;
+let layout;
+let updateFrame = 0;
+let scrollFrame = 0;
+let lastWheel = -Infinity;
+let lastOpeningScroll;
+let activeSection;
+let swipe;
 
-function clamp(v, min, max){ return Math.min(max, Math.max(min, v)); }
-function ease(v){
-  // Premium ease: soft acceleration, a long glide, then a gentle settle.
-  const t = clamp(v, 0, 1);
-  return 1 - Math.pow(1 - t, 4);
+function clamp(value, min, max) {
+  return Math.min(max, Math.max(min, value));
 }
 
-function smoothEase(v){
-  // Slightly more balanced easing for the reverse/return motion.
-  const t = clamp(v, 0, 1);
-  return t < 0.5
-    ? 8 * t * t * t * t
-    : 1 - Math.pow(-2 * t + 2, 4) / 2;
+function easeInOut(progress) {
+  return progress * progress * (3 - 2 * progress);
 }
 
-function updateOpening(){
-  if (!doorAnimating && window.scrollY <= 2) siteUnlocked = false;
-  const p = clamp(window.scrollY / TRANSITION_DISTANCE, 0, 1);
-  const e = smoothEase(p);
-  const vw = window.innerWidth;
-  const vh = window.innerHeight;
-  const startW = Math.min(vw * .66, 700);
-  // The supplied wordmark is 2.86:1, so width is what drives legibility here:
-  // 176px restores roughly the optical height of the old 2:1 logo (~62px vs the 90px nav).
-  const endW = Math.min(vw * .30, 176);
-  const width = startW + (endW - startW) * e;
-  const startX = vw / 2;
-  const startY = vh / 2;
-  // Centre derived from the width, so the docked left edge always sits 10px in.
-  const endX = endW / 2 + 10;
-  const endY = vw <= 650 ? 34 : 40;
-  const x = startX + (endX - startX) * e;
-  const y = startY + (endY - startY) * e;
+function measureLayout() {
+  const styles = getComputedStyle(document.documentElement);
+  const viewportWidth = document.documentElement.clientWidth;
+  const dockWidth = parseFloat(styles.getPropertyValue('--dock-width'));
+  const gutter = parseFloat(getComputedStyle(siteNav).paddingRight);
 
-  logoDock.style.width = `${width}px`;
-  logoDock.style.left = `${x}px`;
-  logoDock.style.top = `${y}px`;
-  logoDock.style.transform = 'translate(-50%, -50%)';
-
-  // Let the navigation arrive slightly after the logo starts moving.
-  const navProgress = clamp((p - .16) / .52, 0, 1);
-  siteNav.style.setProperty('--nav-progress', navProgress.toFixed(3));
-  siteNav.classList.toggle('is-visible', navProgress > .01);
-  opening.classList.toggle('is-done', p > .78);
-  // Touch devices have no wheel handler, so the scroll position alone unlocks the site.
-  if (p > .78) siteUnlocked = true;
-
-  ticking = false;
+  layout = {
+    width: viewportWidth,
+    height: window.innerHeight,
+    openingWidth: logoDock.offsetWidth,
+    dockWidth,
+    dockX: compactHeader.matches ? viewportWidth / 2 : gutter + dockWidth / 2,
+    dockY: compactHeader.matches ? 25 : siteNav.offsetHeight / 2,
+    openingDistance: home.offsetHeight
+  };
 }
 
-function requestUpdate(){
-  if (!ticking) {
-    requestAnimationFrame(updateOpening);
-    ticking = true;
+function updateNavigation(scroll) {
+  const probe = scroll + Math.min(layout.height * .25, 160);
+  let current = home;
+  if (scroll > 2) {
+    for (const section of sections) {
+      if (section.offsetTop > probe) break;
+      current = section;
+    }
   }
-}
-
-window.addEventListener('scroll', requestUpdate, {passive:true});
-window.addEventListener('resize', requestUpdate);
-
-function animateDoor(target){
-  if (doorAnimating) return;
-  const start = window.scrollY;
-  const distance = target - start;
-  if (Math.abs(distance) < 1) return;
-
-  doorAnimating = true;
-  const startedAt = performance.now();
-  cancelAnimationFrame(doorAnimationFrame);
-
-  const frame = (now) => {
-    const progress = clamp((now - startedAt) / DOOR_DURATION, 0, 1);
-    const eased = smoothEase(progress);
-    window.scrollTo({top: start + distance * eased, left: 0, behavior: 'auto'});
-    updateOpening();
-
-    if (progress < 1) {
-      doorAnimationFrame = requestAnimationFrame(frame);
-    } else {
-      window.scrollTo({top: target, left: 0, behavior: 'auto'});
-      updateOpening();
-      siteUnlocked = target >= TRANSITION_DISTANCE;
-      doorAnimating = false;
-    }
-  };
-
-  doorAnimationFrame = requestAnimationFrame(frame);
-}
-
-// Full-page scroll: one wheel gesture moves cleanly between the website sections.
-// The opening logo keeps its original center -> top-left transition; after that,
-// wheel gestures snap one section at a time in either direction.
-let sectionAnimating = false;
-let wheelGestureLocked = false;
-let wheelUnlockTimer = 0;
-let lastWheelAt = 0;
-const SECTION_DURATION = 1320;
-const WHEEL_GESTURE_GAP = 420;
-
-function sectionStops(){
-  return sections.map(section => Math.max(0, section.offsetTop));
-}
-
-function animateToScrollTarget(target, duration = SECTION_DURATION){
-  const start = window.scrollY;
-  const distance = target - start;
-  if (Math.abs(distance) < 2) return;
-  sectionAnimating = true;
-  const startedAt = performance.now();
-  cancelAnimationFrame(doorAnimationFrame);
-  const frame = (now) => {
-    const progress = clamp((now - startedAt) / duration, 0, 1);
-    const eased = smoothEase(progress);
-    window.scrollTo({top: start + distance * eased, left: 0, behavior: 'auto'});
-    requestUpdate();
-    if (progress < 1) {
-      doorAnimationFrame = requestAnimationFrame(frame);
-    } else {
-      window.scrollTo({top: target, left: 0, behavior: 'auto'});
-      requestUpdate();
-      sectionAnimating = false;
-    }
-  };
-  doorAnimationFrame = requestAnimationFrame(frame);
-}
-
-function moveOneSection(direction){
-  if (sectionAnimating || doorAnimating || wheelGestureLocked) return;
-  const stops = sectionStops();
-  const current = window.scrollY;
-  let index = 0;
-  let smallest = Infinity;
-  stops.forEach((stop, i) => {
-    const delta = Math.abs(stop - current);
-    if (delta < smallest) { smallest = delta; index = i; }
+  if (current === activeSection) return;
+  activeSection = current;
+  navLinks.forEach((link, index) => {
+    const active = sections[index] === current;
+    link.classList.toggle('active', active);
+    if (active) link.setAttribute('aria-current', 'location');
+    else link.removeAttribute('aria-current');
   });
-  const nextIndex = clamp(index + direction, 0, stops.length - 1);
-  if (nextIndex === index && direction < 0 && current > 2) {
-    animateToScrollTarget(0);
-    return;
-  }
-  if (nextIndex === index) return;
-  wheelGestureLocked = true;
-  animateToScrollTarget(stops[nextIndex]);
 }
 
-window.addEventListener('wheel', (event) => {
-  const now = performance.now();
-  lastWheelAt = now;
+function updateOpening() {
+  const scroll = window.scrollY;
+  const distance = clamp(scroll / layout.openingDistance, 0, 1);
+  const progress = easeInOut(distance);
 
-  // Always consume the wheel while our section controller owns the page.
-  if (doorAnimating || sectionAnimating || wheelGestureLocked) {
-    event.preventDefault();
-    if (wheelGestureLocked && wheelUnlockTimer) clearTimeout(wheelUnlockTimer);
-    if (wheelGestureLocked) {
-      wheelUnlockTimer = setTimeout(() => {
-        wheelGestureLocked = false;
-      }, WHEEL_GESTURE_GAP);
-    }
+  if (scroll !== lastOpeningScroll) {
+    const navProgress = clamp((progress - .58) / .42, 0, 1);
+    const openingProgress = clamp((progress - .2) / .75, 0, 1);
+    const docked = distance >= .5;
+    const x = layout.width / 2 + (layout.dockX - layout.width / 2) * progress;
+    const y = layout.height / 2 + (layout.dockY - layout.height / 2) * progress;
+    const scale = 1 + (layout.dockWidth / layout.openingWidth - 1) * progress;
+
+    logoDock.style.setProperty('--logo-x', x + 'px');
+    logoDock.style.setProperty('--logo-y', y + 'px');
+    logoDock.style.setProperty('--logo-scale', scale);
+    opening.style.setProperty('--opening-progress', openingProgress);
+    opening.classList.toggle('is-done', openingProgress === 1);
+    siteNav.style.setProperty('--nav-progress', navProgress);
+    siteNav.classList.toggle('is-visible', navProgress > .05);
+    brandButton.hash = docked ? '#home' : '#about';
+    brandButton.setAttribute('aria-label', docked ? 'Return to opening screen' : 'Enter the Velocity Forze site');
+    lastOpeningScroll = scroll;
+  }
+
+  updateNavigation(scroll);
+}
+
+function requestUpdate() {
+  if (updateFrame) return;
+  updateFrame = requestAnimationFrame(() => {
+    updateFrame = 0;
+    updateOpening();
+  });
+}
+
+function refreshLayout() {
+  measureLayout();
+  lastOpeningScroll = undefined;
+  requestUpdate();
+}
+
+function stopScroll() {
+  cancelAnimationFrame(scrollFrame);
+  scrollFrame = 0;
+}
+
+function scrollToPosition(position, onComplete) {
+  stopScroll();
+  const start = window.scrollY;
+  const limit = document.documentElement.scrollHeight - layout.height;
+  const target = clamp(position, 0, Math.max(0, limit));
+  const distance = target - start;
+
+  if (Math.abs(distance) < 2) {
+    window.scrollTo(0, target);
+    updateOpening();
+    onComplete?.();
     return;
   }
 
-  // Opening: one downward wheel gesture moves the logo to the top-left and enters About.
-  if (!siteUnlocked && window.scrollY <= 2 && event.deltaY > 0) {
-    event.preventDefault();
-    wheelGestureLocked = true;
-    doorAnimating = true;
-    const start = window.scrollY;
-    const target = TRANSITION_DISTANCE;
-    const startedAt = performance.now();
-    const frame = (time) => {
-      const progress = clamp((time - startedAt) / DOOR_DURATION, 0, 1);
-      const eased = smoothEase(progress);
-      window.scrollTo({top: start + (target - start) * eased, left: 0, behavior: 'auto'});
-      updateOpening();
-      if (progress < 1) {
-        doorAnimationFrame = requestAnimationFrame(frame);
-      } else {
-        window.scrollTo({top: target, left: 0, behavior: 'auto'});
-        updateOpening();
-        siteUnlocked = true;
-        doorAnimating = false;
-        const about = document.getElementById('about');
-        if (about) setTimeout(() => {
-          animateToScrollTarget(about.offsetTop, 980);
-        }, 40);
-        wheelUnlockTimer = setTimeout(() => { wheelGestureLocked = false; }, WHEEL_GESTURE_GAP);
-      }
-    };
-    doorAnimationFrame = requestAnimationFrame(frame);
-    return;
-  }
-
-  if (siteUnlocked && Math.abs(event.deltaY) > 2) {
-    event.preventDefault();
-    moveOneSection(event.deltaY > 0 ? 1 : -1);
-    if (wheelGestureLocked) {
-      if (wheelUnlockTimer) clearTimeout(wheelUnlockTimer);
-      wheelUnlockTimer = setTimeout(() => { wheelGestureLocked = false; }, WHEEL_GESTURE_GAP);
+  const duration = reducedMotion.matches ? 350 : 620;
+  const startedAt = performance.now();
+  const frame = now => {
+    const progress = clamp((now - startedAt) / duration, 0, 1);
+    window.scrollTo(0, start + distance * easeInOut(progress));
+    updateOpening();
+    if (progress < 1) {
+      scrollFrame = requestAnimationFrame(frame);
+    } else {
+      scrollFrame = 0;
+      onComplete?.();
     }
-  }
-}, {passive:false});
+  };
+  scrollFrame = requestAnimationFrame(frame);
+}
 
+function goToSection(section, moveFocus) {
+  scrollToPosition(section.offsetTop, () => {
+    if (moveFocus) (section === home ? brandButton : section).focus({ preventScroll: true });
+  });
+}
+
+document.body.classList.add('has-intro');
+measureLayout();
 updateOpening();
 
-// The logo is the door: center -> site on click, and site -> center on click.
-brandButton.addEventListener('click', () => {
-  animateDoor(siteUnlocked ? 0 : TRANSITION_DISTANCE);
+window.addEventListener('scroll', requestUpdate, { passive: true });
+window.addEventListener('resize', refreshLayout);
+
+function handleJump(event, section) {
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  goToSection(section, event.detail === 0);
+}
+
+brandButton.addEventListener('click', event => {
+  handleJump(event, brandButton.hash === '#home' ? home : about);
 });
 
-navLinks.forEach(link => {
-  link.addEventListener('click', event => {
-    const target = document.querySelector(link.getAttribute('href'));
-    if (!target) return;
+navLinks.forEach((link, index) => {
+  link.addEventListener('click', event => handleJump(event, sections[index]));
+});
+
+function sectionScrollTarget(direction) {
+  const current = window.scrollY;
+  const nextIndex = sections.findIndex(section => section.offsetTop > current + 2);
+  const index = nextIndex === -1 ? sections.length - 1 : nextIndex - 1;
+  const start = sections[index].offsetTop;
+
+  if (direction > 0 && nextIndex !== -1) {
+    const next = sections[nextIndex].offsetTop;
+    // Keep content below the fold reachable on short screens.
+    if (index === 0 || current + layout.height >= next - 4) return next;
+  } else if (direction < 0 && index > 0 && current <= start + 2) {
+    const previous = sections[index - 1].offsetTop;
+    return Math.max(previous, start - layout.height);
+  } else if (direction < 0 && index === 0 && current > 0) {
+    return 0;
+  }
+}
+
+// Consume one wheel gesture at a time, including its trackpad momentum.
+window.addEventListener('wheel', event => {
+  if (!event.cancelable || event.ctrlKey || event.shiftKey ||
+      Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
+
+  const now = performance.now();
+  if (scrollFrame || now - lastWheel < 150) {
+    lastWheel = now;
     event.preventDefault();
-    if (target.id === 'home') {
-      animateDoor(0);
-      return;
-    }
-    siteUnlocked = true;
-    animateToScrollTarget(target.offsetTop, 1120);
-  });
-});
+    return;
+  }
 
-// Navigation active state.
-const observer = new IntersectionObserver(entries => {
-  entries.forEach(entry => {
-    if (!entry.isIntersecting) return;
-    const active = navLinks.find(a => a.getAttribute('href') === `#${entry.target.id}`);
-    if (!active) return;
-    navLinks.forEach(a => a.classList.remove('active'));
-    active.classList.add('active');
-  });
-}, {rootMargin:'-35% 0px -55% 0px', threshold:0});
-sections.forEach(section => observer.observe(section));
+  const target = sectionScrollTarget(event.deltaY);
+  if (target === undefined) return;
+  event.preventDefault();
+  lastWheel = now;
+  scrollToPosition(target);
+}, { passive: false });
 
-// Reveal sections as they enter the viewport.
-const revealObserver = new IntersectionObserver(entries => {
-  entries.forEach(entry => {
-    if (entry.isIntersecting) {
+window.addEventListener('touchstart', event => {
+  const touch = event.touches[0];
+  swipe = event.touches.length === 1
+    ? { x: touch.clientX, y: touch.clientY, snapped: false }
+    : null;
+}, { passive: true });
+
+window.addEventListener('touchmove', event => {
+  if (!swipe || event.touches.length !== 1 || !event.cancelable) return;
+  if (swipe.snapped || scrollFrame) {
+    event.preventDefault();
+    return;
+  }
+
+  const touch = event.touches[0];
+  const distance = swipe.y - touch.clientY;
+  if (Math.abs(distance) <= Math.abs(touch.clientX - swipe.x)) {
+    swipe = null;
+    return;
+  }
+
+  const target = sectionScrollTarget(distance);
+  if (target === undefined) {
+    swipe = null;
+    return;
+  }
+
+  event.preventDefault();
+  if (Math.abs(distance) < 8) return;
+  swipe.snapped = true;
+  scrollToPosition(target);
+}, { passive: false });
+
+for (const event of ['touchend', 'touchcancel']) {
+  window.addEventListener(event, () => { swipe = null; }, { passive: true });
+}
+
+const revealItems = document.querySelectorAll('.reveal');
+if ('IntersectionObserver' in window) {
+  document.body.classList.add('reveals-enabled');
+  const revealObserver = new IntersectionObserver(entries => {
+    entries.forEach(entry => {
+      if (!entry.isIntersecting) return;
       entry.target.classList.add('visible');
       revealObserver.unobserve(entry.target);
-    }
-  });
-}, {threshold:.14});
-document.querySelectorAll('.reveal').forEach(el => revealObserver.observe(el));
-
-// Problem section: use the supplied cinematic HoReCa video as the visual layer.
-const problemVideo = document.getElementById('problemVideo');
-if (problemVideo) {
-  const tryPlayProblemVideo = () => {
-    const play = problemVideo.play();
-    if (play && typeof play.catch === 'function') play.catch(() => {});
-  };
-  tryPlayProblemVideo();
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) tryPlayProblemVideo();
-  });
+    });
+  }, { threshold: .12 });
+  revealItems.forEach(item => revealObserver.observe(item));
 }
 
 // --- Problem form delivery -------------------------------------------------
@@ -295,7 +274,6 @@ function showProblemResponse(message, isError){
 
 function resetProblemInput(){
   problemInput.value = '';
-  problemPromptText?.classList.remove('is-hidden');
 }
 
 problemForm.addEventListener('submit', async event => {
@@ -342,7 +320,7 @@ problemForm.addEventListener('submit', async event => {
     // spam filter, invalid payload), so the body decides whether it really went out.
     let result = null;
     try { result = await response.json(); } catch (_) {}
-    if (result && result.success === 'false') {
+    if (result && (result.success === 'false' || result.success === false)) {
       throw new Error(result.message || 'Form service refused the submission');
     }
     showProblemResponse('Thanks. We’ve received your problem and our team will get back to you.');
@@ -356,60 +334,83 @@ problemForm.addEventListener('submit', async event => {
   }
 });
 
-// Problem-section typography loop: animate the prompt inside the input dialog.
+const problemVideo = document.getElementById('problemVideo');
+const videoControl = document.getElementById('problemVideoControl');
 const problemPromptText = document.getElementById('problemPromptText');
-const problemInputEl = document.getElementById('problemInput');
-if (problemPromptText && problemInputEl) {
-  // Typed characters go into their own text node, before the caret, so the caret keeps
-  // its 1px box and the blink animation only affects the caret itself.
-  const caret = problemPromptText.querySelector('.typing-caret');
-  const promptTextNode = document.createTextNode('');
-  if (caret) problemPromptText.insertBefore(promptTextNode, caret);
-  else problemPromptText.appendChild(promptTextNode);
-  const setPrompt = text => { promptTextNode.nodeValue = text; };
+const promptLabel = problemInput.placeholder;
+let problemInView = !('IntersectionObserver' in window);
+let visitorPausedVideo = false;
+let promptTimer;
 
-  const prompts = ['How can we help?'];
-  let promptIndex = 0;
-  let promptChar = 0;
-  let deleting = false;
+function updateVideoControl() {
+  const playing = !problemVideo.paused;
+  const label = playing ? 'Pause background video' : 'Play background video';
+  videoControl.classList.toggle('is-playing', playing);
+  videoControl.setAttribute('aria-label', label);
+  videoControl.title = label;
+}
 
-  const typePrompt = () => {
-    if (document.activeElement === problemInputEl || problemInputEl.value) {
-      setTimeout(typePrompt, 250);
-      return;
-    }
-    const current = prompts[promptIndex];
-    if (deleting) {
-      if (promptChar > 0) {
-        promptChar -= 1;
-        setPrompt(current.slice(0, promptChar));
-        setTimeout(typePrompt, 55);
-      } else {
-        deleting = false;
-        promptIndex = (promptIndex + 1) % prompts.length;
-        promptChar = 0;
-        setTimeout(typePrompt, 420);
-      }
+function playProblemVideo() {
+  problemVideo.muted = true;
+  problemVideo.play().catch(updateVideoControl);
+}
+
+function stopPrompt() {
+  clearTimeout(promptTimer);
+  problemForm.classList.remove('has-typing-prompt');
+}
+
+function startPrompt() {
+  stopPrompt();
+  if (!problemInView || document.hidden || problemInput.value || document.activeElement === problemInput) return;
+
+  let letters = 3;
+  const typeLetter = () => {
+    problemPromptText.textContent = promptLabel.slice(0, letters);
+    if (letters < promptLabel.length) {
+      letters += 1;
+      promptTimer = setTimeout(typeLetter, 75);
+    } else if (reducedMotion.matches) {
+      stopPrompt();
     } else {
-      const next = prompts[promptIndex];
-      if (promptChar < next.length) {
-        promptChar += 1;
-        setPrompt(next.slice(0, promptChar));
-        setTimeout(typePrompt, 72);
-      } else {
-        deleting = true;
-        setTimeout(typePrompt, 1500);
-      }
+      promptTimer = setTimeout(startPrompt, 3600);
     }
   };
 
-  problemInputEl.addEventListener('focus', () => problemPromptText.classList.add('is-hidden'));
-  problemInputEl.addEventListener('input', () => {
-    problemPromptText.classList.toggle('is-hidden', Boolean(problemInputEl.value));
-  });
-  problemInputEl.addEventListener('blur', () => {
-    if (!problemInputEl.value) problemPromptText.classList.remove('is-hidden');
-  });
-
-  setTimeout(typePrompt, 1500);
+  problemForm.classList.add('has-typing-prompt');
+  typeLetter();
 }
+
+function updateProblemMedia() {
+  if (!problemInView || document.hidden) {
+    problemVideo.pause();
+    stopPrompt();
+    return;
+  }
+  if (!visitorPausedVideo) playProblemVideo();
+  startPrompt();
+}
+
+problemVideo.autoplay = false;
+problemVideo.addEventListener('play', updateVideoControl);
+problemVideo.addEventListener('pause', updateVideoControl);
+videoControl.hidden = false;
+updateVideoControl();
+videoControl.addEventListener('click', () => {
+  visitorPausedVideo = !problemVideo.paused;
+  if (visitorPausedVideo) problemVideo.pause();
+  else playProblemVideo();
+});
+
+if ('IntersectionObserver' in window) {
+  const problemObserver = new IntersectionObserver(([entry]) => {
+    problemInView = entry.isIntersecting && entry.intersectionRatio >= .4;
+    updateProblemMedia();
+  }, { threshold: .4 });
+  problemObserver.observe(document.getElementById('problem'));
+}
+
+problemInput.addEventListener('focus', stopPrompt);
+problemInput.addEventListener('blur', startPrompt);
+document.addEventListener('visibilitychange', updateProblemMedia);
+updateProblemMedia();

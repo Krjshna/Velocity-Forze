@@ -186,7 +186,8 @@ function sectionScrollTarget(direction) {
 // Consume one wheel gesture at a time, including its trackpad momentum.
 window.addEventListener('wheel', event => {
   if (!event.cancelable || event.ctrlKey || event.shiftKey ||
-      Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
+      Math.abs(event.deltaX) >= Math.abs(event.deltaY) ||
+      event.target.closest?.('textarea')) return;
 
   const now = performance.now();
   if (scrollFrame || now - lastWheel < 150) {
@@ -204,7 +205,7 @@ window.addEventListener('wheel', event => {
 
 window.addEventListener('touchstart', event => {
   const touch = event.touches[0];
-  swipe = event.touches.length === 1
+  swipe = event.touches.length === 1 && !event.target.closest?.('textarea')
     ? { x: touch.clientX, y: touch.clientY, snapped: false }
     : null;
 }, { passive: true });
@@ -252,86 +253,37 @@ if ('IntersectionObserver' in window) {
   revealItems.forEach(item => revealObserver.observe(item));
 }
 
-// --- Problem form delivery -------------------------------------------------
-// Free, no-account delivery through FormSubmit, which forwards each submission to
-// the inbox below. Swap PROBLEM_FORM_ENDPOINT for a Formspree endpoint
-// (https://formspree.io/f/xxxxxxxx) if you prefer that service: both take the same
-// JSON POST, so nothing else needs to change.
-const PROBLEM_FORM_ENDPOINT = 'https://formsubmit.co/ajax/info@velocityforze.com';
-
+// The native HTTPS form lets FormSubmit complete its own verification and
+// redirects to the confirmation page only after the service accepts the request.
 const problemForm = document.getElementById('problemForm');
 const problemInput = document.getElementById('problemInput');
 const problemResponse = document.getElementById('problemResponse');
-const problemHoney = document.getElementById('problemHoney');
+const submitButton = problemForm.querySelector('button[type="submit"]');
 
-function showProblemResponse(message, isError){
-  problemResponse.textContent = message;
-  problemResponse.classList.toggle('is-error', Boolean(isError));
-  problemResponse.classList.remove('show');
-  void problemResponse.offsetWidth;
-  problemResponse.classList.add('show');
-}
+// Remove copies retained by the previous version on this browser.
+try { localStorage.removeItem('velocityForzeProblemQueries'); } catch (_) {}
 
-function resetProblemInput(){
-  problemInput.value = '';
-}
+problemInput.addEventListener('input', () => problemInput.setCustomValidity(''));
 
-problemForm.addEventListener('submit', async event => {
-  event.preventDefault();
-  const value = problemInput.value.trim();
-  if (!value) return;
-
-  // Honeypot: only an automated client fills the hidden field. Thank it and drop the
-  // message without touching the network, so the trap never looks broken to a bot.
-  if (problemHoney && problemHoney.value) {
-    problemHoney.value = '';
-    showProblemResponse('Thanks. We\u2019ve received your problem and our team will get back to you.');
-    resetProblemInput();
+problemForm.addEventListener('submit', event => {
+  if (submitButton.disabled) {
+    event.preventDefault();
     return;
   }
-
-  // Keep a copy on this device first, so a failed send never loses the message.
-  const key = 'velocityForzeProblemQueries';
-  let savedQueries = [];
-  try { savedQueries = JSON.parse(localStorage.getItem(key) || '[]'); } catch (_) {}
-  savedQueries.push({ query: value, savedAt: new Date().toISOString() });
-  try { localStorage.setItem(key, JSON.stringify(savedQueries)); } catch (_) {}
-
-  const submitButton = problemForm.querySelector('button');
-  if (submitButton) submitButton.disabled = true;
-  problemForm.classList.add('is-sending');
-
-  try {
-    const response = await fetch(PROBLEM_FORM_ENDPOINT, {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
-      body: JSON.stringify({
-        problem: value,
-        _honey: problemHoney ? problemHoney.value : '',
-        page: location.href,
-        submittedAt: new Date().toISOString(),
-        _subject: 'New problem submitted from velocityforze.com',
-        _template: 'table',
-        _captcha: 'false'
-      })
-    });
-    if (!response.ok) throw new Error('Form service responded ' + response.status);
-    // FormSubmit answers 200 even when it refuses a submission (form not activated,
-    // spam filter, invalid payload), so the body decides whether it really went out.
-    let result = null;
-    try { result = await response.json(); } catch (_) {}
-    if (result && (result.success === 'false' || result.success === false)) {
-      throw new Error(result.message || 'Form service refused the submission');
-    }
-    showProblemResponse('Thanks. We’ve received your problem and our team will get back to you.');
-    resetProblemInput();
-  } catch (error) {
-    console.error('Problem submission failed:', error);
-    showProblemResponse('We could not send that just now. It is saved on this device — please email info@velocityforze.com so we do not miss it.', true);
-  } finally {
-    problemForm.classList.remove('is-sending');
-    if (submitButton) submitButton.disabled = false;
+  problemInput.value = problemInput.value.trim();
+  if (!problemInput.value) {
+    event.preventDefault();
+    problemInput.setCustomValidity('Please describe your challenge.');
+    problemInput.reportValidity();
+    return;
   }
+  submitButton.disabled = true;
+  problemResponse.textContent = 'Opening secure verification…';
+});
+
+window.addEventListener('pageshow', () => {
+  submitButton.disabled = false;
+  problemResponse.textContent = '';
 });
 
 const problemVideo = document.getElementById('problemVideo');
@@ -370,10 +322,8 @@ function startPrompt() {
     if (letters < promptLabel.length) {
       letters += 1;
       promptTimer = setTimeout(typeLetter, 75);
-    } else if (reducedMotion.matches) {
-      stopPrompt();
     } else {
-      promptTimer = setTimeout(startPrompt, 3600);
+      stopPrompt();
     }
   };
 
@@ -391,7 +341,6 @@ function updateProblemMedia() {
   startPrompt();
 }
 
-problemVideo.autoplay = false;
 problemVideo.addEventListener('play', updateVideoControl);
 problemVideo.addEventListener('pause', updateVideoControl);
 videoControl.hidden = false;

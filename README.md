@@ -32,27 +32,24 @@ Then open <http://localhost:8000/>.
   a time. Sections taller than the viewport can still be scrolled.
 - **Reveals.** `.reveal` elements fade and slide in via `IntersectionObserver`.
   The navigation highlights the current section as the page scrolls.
-- **Problem form.** Each submission is POSTed as JSON to FormSubmit
-  (`PROBLEM_FORM_ENDPOINT` at the top of the form section in `script.js`), which
-  forwards it by email to `info@velocityforze.com` — no backend or server needed.
-  A copy is also kept in `localStorage` under `velocityForzeProblemQueries`, so a
-  failed send never loses the message. If the request fails, the visitor sees an
-  error and the email address instead of a false confirmation.
+- **Problem form.** An HTTPS form submission goes to FormSubmit, which handles
+  verification and forwards the visitor's email and message to
+  `info@velocityforze.com`. FormSubmit redirects accepted inquiries to
+  `thank-you.html`. The website removes obsolete locally stored inquiry copies.
 
 ## Notes
 
 - The Google Maps embed and the Google Fonts stylesheet need an internet connection.
 - The Problem-section video is `assets/video/problem-ho-reca.mp4` (~6.3MB). It plays
   muted and loops while in view. The playback button can pause or resume it.
-- The form prompt types itself when Problem opens. Reduced-motion mode types it
-  once per visit and uses a shorter transition between sections.
+- The form prompt types itself when Problem opens. Reduced-motion mode uses a
+  shorter transition between sections.
 - **Activating form delivery:** FormSubmit sends a one-time confirmation email to
   `info@velocityforze.com` on the first submission. Click the link in it once and
   every later submission is delivered to that inbox.
-- **Swapping the form service:** to use Formspree instead, replace
-  `PROBLEM_FORM_ENDPOINT` with `https://formspree.io/f/<your-id>` (and the `action`
-  attribute in `index.html`, which is the no-JavaScript fallback). Both services
-  accept the same JSON POST.
+- Review the privacy notice when changing form providers or website services.
+  Keep the form destination aligned with its Content Security Policy in
+  `index.html`.
 - **Map:** the contact map is the Google place embed for `Velocity Forze`
   (CID `14891232222868224005`), and the overlay button links to
   `https://maps.app.goo.gl/rQDvHmcuN2oHbBEx5`.

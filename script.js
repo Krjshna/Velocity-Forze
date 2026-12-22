@@ -2,6 +2,7 @@ const logoDock = document.getElementById('logoDock');
 const opening = document.getElementById('opening');
 const siteNav = document.getElementById('siteNav');
 const brandButton = document.getElementById('brandButton');
+const main = document.querySelector('main');
 const home = document.getElementById('home');
 const about = document.getElementById('about');
 const navLinks = [...siteNav.querySelectorAll('a')];
@@ -11,11 +12,14 @@ const compactHeader = matchMedia('(max-width: 620px)');
 
 let layout;
 let updateFrame = 0;
+let layoutNeedsMeasure = false;
 let scrollFrame = 0;
 let lastWheel = -Infinity;
 let lastOpeningScroll;
 let activeSection;
 let swipe;
+let mobileHeaderHidden = true;
+let headerScrollAnchor = 0;
 
 function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
@@ -53,18 +57,41 @@ function updateNavigation(scroll) {
   }
   if (current === activeSection) return;
   activeSection = current;
-  navLinks.forEach((link, index) => {
-    const active = sections[index] === current;
+  navLinks.forEach(link => {
+    const active = link.hash === '#' + current.id;
     link.classList.toggle('active', active);
     if (active) link.setAttribute('aria-current', 'location');
     else link.removeAttribute('aria-current');
   });
 }
 
+function updateMobileHeader(scroll, distance) {
+  if (!compactHeader.matches) {
+    mobileHeaderHidden = true;
+    headerScrollAnchor = scroll;
+    document.body.classList.remove('mobile-header-hidden', 'mobile-past-opening');
+    return;
+  }
+
+  const change = scroll - headerScrollAnchor;
+  if (scroll <= 2) {
+    mobileHeaderHidden = true;
+    headerScrollAnchor = scroll;
+  } else if (Math.abs(change) >= 8) {
+    mobileHeaderHidden = change > 0;
+    headerScrollAnchor = scroll;
+  }
+
+  document.body.classList.toggle('mobile-header-hidden', mobileHeaderHidden);
+  document.body.classList.toggle('mobile-past-opening', distance >= .98);
+  logoDock.style.setProperty('--mobile-logo-opacity', mobileHeaderHidden ? 1 - easeInOut(distance) : 1);
+}
+
 function updateOpening() {
   const scroll = window.scrollY;
   const distance = clamp(scroll / layout.openingDistance, 0, 1);
   const progress = easeInOut(distance);
+  updateMobileHeader(scroll, distance);
 
   if (scroll !== lastOpeningScroll) {
     const navProgress = clamp((progress - .58) / .42, 0, 1);
@@ -79,6 +106,7 @@ function updateOpening() {
     logoDock.style.setProperty('--logo-scale', scale);
     opening.style.setProperty('--opening-progress', openingProgress);
     opening.classList.toggle('is-done', openingProgress === 1);
+    main.inert = distance < .5;
     siteNav.style.setProperty('--nav-progress', navProgress);
     siteNav.classList.toggle('is-visible', navProgress > .05);
     brandButton.hash = docked ? '#home' : '#about';
@@ -93,13 +121,17 @@ function requestUpdate() {
   if (updateFrame) return;
   updateFrame = requestAnimationFrame(() => {
     updateFrame = 0;
+    if (layoutNeedsMeasure) {
+      measureLayout();
+      lastOpeningScroll = undefined;
+      layoutNeedsMeasure = false;
+    }
     updateOpening();
   });
 }
 
 function refreshLayout() {
-  measureLayout();
-  lastOpeningScroll = undefined;
+  layoutNeedsMeasure = true;
   requestUpdate();
 }
 
@@ -140,20 +172,64 @@ function scrollToPosition(position, onComplete) {
 
 function goToSection(section, moveFocus) {
   scrollToPosition(section.offsetTop, () => {
-    if (moveFocus) (section === home ? brandButton : section).focus({ preventScroll: true });
+    if (moveFocus && section !== home && compactHeader.matches) {
+      mobileHeaderHidden = false;
+      headerScrollAnchor = window.scrollY;
+      updateOpening();
+    }
+    if (moveFocus || section === home) (section === home ? brandButton : section).focus({ preventScroll: true });
+  });
+}
+
+function sectionFromHash() {
+  return sections.find(section => '#' + section.id === location.hash);
+}
+
+function setSectionHash(section, push) {
+  const hash = section === home ? '' : '#' + section.id;
+  if (location.hash === hash) return;
+  const url = new URL(location.href);
+  url.hash = hash;
+  if (push) history.pushState(null, '', url);
+  else history.replaceState(null, '', url);
+}
+
+function snapTo(position) {
+  scrollToPosition(position, () => {
+    if (activeSection) setSectionHash(activeSection, false);
   });
 }
 
 document.body.classList.add('has-intro');
 measureLayout();
 updateOpening();
+history.scrollRestoration = 'manual';
+
+// Direct links should land at the actual section after the opening layout exists.
+const initialSection = sectionFromHash();
+if (initialSection) {
+  requestAnimationFrame(() => {
+    window.scrollTo(0, initialSection.offsetTop);
+    updateOpening();
+  });
+}
 
 window.addEventListener('scroll', requestUpdate, { passive: true });
 window.addEventListener('resize', refreshLayout);
+if ('ResizeObserver' in window) {
+  const layoutObserver = new ResizeObserver(refreshLayout);
+  layoutObserver.observe(logoDock);
+  layoutObserver.observe(siteNav);
+}
+
+window.addEventListener('popstate', () => {
+  goToSection(sectionFromHash() || home, false);
+});
 
 function handleJump(event, section) {
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   event.preventDefault();
+  setSectionHash(section, true);
   goToSection(section, event.detail === 0);
 }
 
@@ -161,8 +237,8 @@ brandButton.addEventListener('click', event => {
   handleJump(event, brandButton.hash === '#home' ? home : about);
 });
 
-navLinks.forEach((link, index) => {
-  link.addEventListener('click', event => handleJump(event, sections[index]));
+navLinks.forEach(link => {
+  link.addEventListener('click', event => handleJump(event, sections.find(section => '#' + section.id === link.hash)));
 });
 
 document.querySelectorAll('.portrait-flip').forEach(portrait => {
@@ -173,14 +249,24 @@ document.querySelectorAll('.portrait-flip').forEach(portrait => {
   function setFlipped(flipped) {
     portrait.classList.toggle('is-flipped', flipped);
     front.setAttribute('aria-expanded', String(flipped));
-    front.inert = flipped;
-    back.inert = !flipped;
-    back.setAttribute('aria-hidden', String(!flipped));
-    (flipped ? returnButton : front).focus({ preventScroll: true });
+    if (flipped) {
+      back.inert = false;
+      back.setAttribute('aria-hidden', 'false');
+      returnButton.focus({ preventScroll: true });
+      front.inert = true;
+    } else {
+      front.inert = false;
+      front.focus({ preventScroll: true });
+      back.inert = true;
+      back.setAttribute('aria-hidden', 'true');
+    }
   }
 
   front.addEventListener('click', () => setFlipped(true));
   returnButton.addEventListener('click', () => setFlipped(false));
+  back.addEventListener('click', event => {
+    if (!event.target.closest('a, button')) setFlipped(false);
+  });
   back.addEventListener('keydown', event => {
     if (event.key === 'Escape') setFlipped(false);
   });
@@ -221,12 +307,12 @@ window.addEventListener('wheel', event => {
   if (target === undefined) return;
   event.preventDefault();
   lastWheel = now;
-  scrollToPosition(target);
+  snapTo(target);
 }, { passive: false });
 
 window.addEventListener('touchstart', event => {
   const touch = event.touches[0];
-  swipe = event.touches.length === 1 && !event.target.closest?.('textarea')
+  swipe = event.touches.length === 1 && !event.target.closest?.('input, textarea')
     ? { x: touch.clientX, y: touch.clientY, snapped: false }
     : null;
 }, { passive: true });
@@ -254,7 +340,7 @@ window.addEventListener('touchmove', event => {
   event.preventDefault();
   if (Math.abs(distance) < 8) return;
   swipe.snapped = true;
-  scrollToPosition(target);
+  snapTo(target);
 }, { passive: false });
 
 for (const event of ['touchend', 'touchcancel']) {
@@ -312,6 +398,7 @@ const videoControl = document.getElementById('problemVideoControl');
 const problemPromptText = document.getElementById('problemPromptText');
 const promptLabel = problemInput.placeholder;
 let problemInView = !('IntersectionObserver' in window);
+let promptInView = problemInView;
 let visitorPausedVideo = false;
 let promptTimer;
 
@@ -335,7 +422,7 @@ function stopPrompt() {
 
 function startPrompt() {
   stopPrompt();
-  if (!problemInView || document.hidden || problemInput.value || document.activeElement === problemInput) return;
+  if (!promptInView || document.hidden || problemInput.value || document.activeElement === problemInput) return;
 
   let letters = 3;
   const typeLetter = () => {
@@ -355,11 +442,9 @@ function startPrompt() {
 function updateProblemMedia() {
   if (!problemInView || document.hidden) {
     problemVideo.pause();
-    stopPrompt();
     return;
   }
   if (!visitorPausedVideo) playProblemVideo();
-  startPrompt();
 }
 
 problemVideo.addEventListener('play', updateVideoControl);
@@ -374,13 +459,25 @@ videoControl.addEventListener('click', () => {
 
 if ('IntersectionObserver' in window) {
   const problemObserver = new IntersectionObserver(([entry]) => {
-    problemInView = entry.isIntersecting && entry.intersectionRatio >= .4;
+    problemInView = entry.isIntersecting;
     updateProblemMedia();
-  }, { threshold: .4 });
+  }, { threshold: .01 });
   problemObserver.observe(document.getElementById('problem'));
+
+  const promptObserver = new IntersectionObserver(([entry]) => {
+    promptInView = entry.isIntersecting && entry.intersectionRatio >= .5;
+    if (promptInView) startPrompt();
+    else stopPrompt();
+  }, { threshold: .5 });
+  promptObserver.observe(problemForm);
 }
 
 problemInput.addEventListener('focus', stopPrompt);
 problemInput.addEventListener('blur', startPrompt);
-document.addEventListener('visibilitychange', updateProblemMedia);
+document.addEventListener('visibilitychange', () => {
+  updateProblemMedia();
+  if (document.hidden) stopPrompt();
+  else startPrompt();
+});
 updateProblemMedia();
+startPrompt();

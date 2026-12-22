@@ -33,7 +33,7 @@ Then open <http://localhost:8000/>.
 - **Reveals.** `.reveal` elements fade and slide in via `IntersectionObserver`.
   The navigation highlights the current section as the page scrolls.
 - **Problem form.** An HTTPS form submission goes to FormSubmit, which handles
-  verification and forwards the visitor's email and message to
+  verification and forwards the visitor's message to
   `info@velocityforze.com`. FormSubmit redirects accepted inquiries to
   `thank-you.html`. The website removes obsolete locally stored inquiry copies.
 

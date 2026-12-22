@@ -300,6 +300,74 @@ h3 { font-size: clamp(1.25rem, 1.8vw, 1.75rem); line-height: 1.15; letter-spacin
   height: auto;
 }
 
+.portrait-flip { perspective: 1100px; }
+.portrait-inner {
+  display: grid;
+  transform-style: preserve-3d;
+  transition: transform .65s var(--ease-out);
+}
+.portrait-flip.is-flipped .portrait-inner { transform: rotateY(180deg); }
+.portrait-front, .portrait-back {
+  grid-area: 1 / 1;
+  min-width: 0;
+  backface-visibility: hidden;
+}
+.portrait-front {
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.portrait-front:focus-visible { outline-offset: -5px; }
+.portrait-turn, .portrait-return {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid rgb(255 255 255 / .65);
+  border-radius: 50%;
+  background: rgb(16 29 44 / .8);
+  color: #fff;
+  font-size: 1.25rem;
+  line-height: 1;
+}
+.portrait-turn { position: absolute; right: 12px; bottom: 12px; }
+.portrait-return {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  cursor: pointer;
+}
+.portrait-back {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 28px 12px;
+  background: linear-gradient(155deg, #fafdff, #e4eef8);
+  text-align: center;
+  transform: rotateY(180deg);
+}
+.portrait-back img {
+  width: min(35%, 90px);
+  border-radius: 8px;
+  border: 1px solid #c6d6e5;
+}
+.profile-name {
+  margin: 0;
+  color: var(--ink);
+  font-weight: 800;
+}
+.profile-contact {
+  color: var(--blue-dark);
+  font-size: .875rem;
+  font-weight: 700;
+  text-underline-offset: .2em;
+}
+
 .person-meta {
   display: flex;
   flex: 1;
@@ -406,11 +474,14 @@ h3 { font-size: clamp(1.25rem, 1.8vw, 1.75rem); line-height: 1.15; letter-spacin
 
 .problem-form {
   position: relative;
-  display: grid;
-  gap: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
   max-width: 680px;
+  min-height: 72px;
   margin-inline: auto;
-  padding: clamp(16px, 2.4vw, 24px);
+  padding: 8px 8px 8px 22px;
+  overflow: hidden;
   border: 1px solid rgb(255 255 255 / .68);
   border-radius: 16px;
   background: rgb(251 253 255 / .97);
@@ -424,40 +495,36 @@ h3 { font-size: clamp(1.25rem, 1.8vw, 1.75rem); line-height: 1.15; letter-spacin
   box-shadow: 0 0 0 3px #70baff, 0 16px 54px rgb(0 0 0 / .36);
 }
 
-.form-field { display: grid; gap: 6px; min-width: 0; }
-.form-field label { font-size: .875rem; font-weight: 700; }
-.message-field { position: relative; }
-
-.form-field input,
-.form-field textarea {
-  display: block;
-  width: 100%;
-  min-height: 44px;
-  padding: 10px 12px;
-  border: 1px solid #c6d6e5;
-  border-radius: 9px;
-  background: #fff;
+.problem-form > input:not([type="hidden"]) {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
   color: var(--ink);
   font: inherit;
   font-size: 1rem;
 }
 
-.form-field textarea { min-height: 90px; resize: vertical; }
-.form-field :is(input, textarea)::placeholder { color: var(--muted); }
-.form-field :is(input, textarea):focus { outline: 2px solid var(--blue); outline-offset: 1px; }
-.form-note { margin: 0; color: var(--muted); font-size: .8125rem; line-height: 1.5; }
-.form-note a { color: var(--blue-dark); font-weight: 700; }
+.problem-form > input::placeholder { color: var(--muted); }
+.inquiry-note { margin: 10px auto 0; color: #f0f6ff; font-size: .8125rem; line-height: 1.5; }
+.inquiry-note a { color: inherit; text-underline-offset: .15em; }
 
 .problem-form button {
-  justify-self: end;
-  min-height: 48px;
-  padding: 12px 20px;
+  display: grid;
+  flex: 0 0 54px;
+  height: 54px;
+  place-items: center;
+  padding: 0;
   border: 0;
   border-radius: 10px;
   background: var(--blue);
   color: #fff;
-  font-size: 1rem;
-  font-weight: 700;
+  font-size: 1.45rem;
   line-height: 1;
   cursor: pointer;
   transition: transform .28s var(--ease-out), background .22s ease, box-shadow .22s ease;
@@ -467,14 +534,15 @@ h3 { font-size: clamp(1.25rem, 1.8vw, 1.75rem); line-height: 1.15; letter-spacin
 .problem-form button:disabled { cursor: wait; }
 
 .typing-placeholder { display: none; }
-.has-typing-prompt textarea::placeholder { color: transparent; }
+.has-typing-prompt input::placeholder { color: transparent; }
 
-.has-typing-prompt textarea:placeholder-shown:not(:focus) + .typing-placeholder {
+.has-typing-prompt input:placeholder-shown:not(:focus) + .typing-placeholder {
   position: absolute;
-  top: 10px;
-  left: 12px;
+  top: 50%;
+  left: 22px;
   display: block;
   color: var(--muted);
+  transform: translateY(-50%);
   pointer-events: none;
 }
 
@@ -713,8 +781,9 @@ h3 { font-size: clamp(1.25rem, 1.8vw, 1.75rem); line-height: 1.15; letter-spacin
   .person-meta h3 { font-size: 1.125rem; }
   .person-meta > span, .person-meta a { font-size: .8125rem; }
 
-  .problem-form { padding: 16px; }
-  .problem-form button { justify-self: stretch; }
+  .problem-form { min-height: 64px; padding: 6px 6px 6px 16px; }
+  .problem-form button { flex-basis: 48px; height: 48px; }
+  .has-typing-prompt input:placeholder-shown:not(:focus) + .typing-placeholder { left: 16px; }
 
   .contact-grid { max-width: 470px; grid-template-columns: minmax(0, 1fr); }
   .contact-info { --reveal-delay: 0s; }

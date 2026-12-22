@@ -165,6 +165,27 @@ navLinks.forEach((link, index) => {
   link.addEventListener('click', event => handleJump(event, sections[index]));
 });
 
+document.querySelectorAll('.portrait-flip').forEach(portrait => {
+  const front = portrait.querySelector('.portrait-front');
+  const back = portrait.querySelector('.portrait-back');
+  const returnButton = portrait.querySelector('.portrait-return');
+
+  function setFlipped(flipped) {
+    portrait.classList.toggle('is-flipped', flipped);
+    front.setAttribute('aria-expanded', String(flipped));
+    front.inert = flipped;
+    back.inert = !flipped;
+    back.setAttribute('aria-hidden', String(!flipped));
+    (flipped ? returnButton : front).focus({ preventScroll: true });
+  }
+
+  front.addEventListener('click', () => setFlipped(true));
+  returnButton.addEventListener('click', () => setFlipped(false));
+  back.addEventListener('keydown', event => {
+    if (event.key === 'Escape') setFlipped(false);
+  });
+});
+
 function sectionScrollTarget(direction) {
   const current = window.scrollY;
   const nextIndex = sections.findIndex(section => section.offsetTop > current + 2);

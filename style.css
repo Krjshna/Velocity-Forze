@@ -592,6 +592,34 @@ h3 { font-size: clamp(1.25rem, 1.8vw, 1.75rem); line-height: 1.15; letter-spacin
 .footer-nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; }
 .footer-nav a { padding-block: 9px; font-size: .875rem; text-decoration: none; }
 .footer-nav a:hover { color: var(--blue-dark); text-decoration: underline; }
+.social-links {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 8px 0 12px;
+}
+.social-links a {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: #fff;
+  color: var(--ink);
+  transition: background .22s ease, color .22s ease, transform .28s var(--ease-out);
+}
+.social-links a:is(:hover, :focus-visible) {
+  background: var(--blue-dark);
+  color: #fff;
+  transform: translateY(-2px);
+}
+.social-links svg {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+}
 .site-footer p { margin: 8px 0 0; font-size: .8125rem; }
 
 .utility-page { min-height: 100vh; background: #f3f7fb; }
